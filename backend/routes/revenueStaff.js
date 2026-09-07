@@ -4,6 +4,7 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const pool = require("../db/db");
+const { requireRole } = require("../middleware/roleGuard");
 
 // ── Upload dir ────────────────────────────────────────────────
 const uploadDir = path.join(__dirname, "..", "uploads", "revenue-staff");
@@ -48,7 +49,7 @@ function mapStaffRow(row) {
 }
 
 // ── List all staff ───────────────────────────────────────────
-router.get("/", async (req, res) => {
+router.get("/", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT * FROM revenue_staff ORDER BY first_name ASC`,
@@ -61,7 +62,7 @@ router.get("/", async (req, res) => {
 });
 
 // ── Status counts (Present / Extended / Resigned) ────────────
-router.get("/status-counts", async (req, res) => {
+router.get("/status-counts", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT
@@ -85,7 +86,7 @@ router.get("/status-counts", async (req, res) => {
 });
 
 // ── Single staff member — full detail with history + documents ──
-router.get("/:id", async (req, res) => {
+router.get("/:id", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const [staffRes, extRes, resignRes, docsRes] = await Promise.all([
@@ -153,13 +154,8 @@ router.get("/:id", async (req, res) => {
 // ── New appointment — assistant only (enforced on the frontend route guard) ──
 // multipart fields: all EMPTY_FORM keys from StaffNewAppointment.jsx
 // files: joiningLetter, vcApproval
-router.post(
-  "/",
-  upload.fields([
-    { name: "joiningLetter", maxCount: 1 },
-    { name: "vcApproval", maxCount: 1 },
-  ]),
-  async (req, res) => {
+router.post("/", upload.fields([{ name: "joiningLetter", maxCount: 1 },
+    { name: "vcApproval", maxCount: 1 },]), requireRole("assistant"), async (req, res) => {
     try {
       const b = req.body;
       const files = req.files || {};
@@ -222,31 +218,41 @@ router.post(
   },
 );
 
-// ── Edit staff details — assistant only (StaffList.jsx drawer "Save") ──
-router.put("/:id", async (req, res) => {
+// ── Edit staff details — assistant only. Partial update: only fields
+// present in the body are changed; anything omitted keeps its current value.
+router.put("/:id", requireRole("assistant"), async (req, res) => {
   try {
     const { id } = req.params;
     const b = req.body;
 
     const result = await pool.query(
       `UPDATE revenue_staff SET
-         mobile = $1, email = $2, designation = $3, staff_type = $4,
-         tenure_from = $5, tenure_to = $6, order_number = $7, order_date = $8,
-         salary_type = $9, bank_name = $10, bank_account_number = $11, ifsc_code = $12
+         mobile = COALESCE($1, mobile),
+         email = COALESCE($2, email),
+         designation = COALESCE($3, designation),
+         staff_type = COALESCE($4, staff_type),
+         tenure_from = COALESCE($5, tenure_from),
+         tenure_to = COALESCE($6, tenure_to),
+         order_number = COALESCE($7, order_number),
+         order_date = COALESCE($8, order_date),
+         salary_type = COALESCE($9, salary_type),
+         bank_name = COALESCE($10, bank_name),
+         bank_account_number = COALESCE($11, bank_account_number),
+         ifsc_code = COALESCE($12, ifsc_code)
        WHERE id = $13 RETURNING *`,
       [
-        b.mobile || null,
-        b.email || null,
-        b.designation || null,
-        b.staffType || null,
-        b.tenureFrom || null,
-        b.tenureTo || null,
-        b.orderNumber || null,
-        b.orderDate || null,
-        b.salaryType || null,
-        b.bankName || null,
-        b.bankAccountNumber || null,
-        b.ifscCode || null,
+        b.mobile ?? null,
+        b.email ?? null,
+        b.designation ?? null,
+        b.staffType ?? null,
+        b.tenureFrom ?? null,
+        b.tenureTo ?? null,
+        b.orderNumber ?? null,
+        b.orderDate ?? null,
+        b.salaryType ?? null,
+        b.bankName ?? null,
+        b.bankAccountNumber ?? null,
+        b.ifscCode ?? null,
         id,
       ],
     );
@@ -263,13 +269,8 @@ router.put("/:id", async (req, res) => {
 });
 
 // ── Extension — assistant only, applied immediately ────────────
-router.put(
-  "/:id/extend",
-  upload.fields([
-    { name: "rejoiningLetter", maxCount: 1 },
-    { name: "registrarApproval", maxCount: 1 },
-  ]),
-  async (req, res) => {
+router.put("/:id/extend", upload.fields([    { name: "rejoiningLetter", maxCount: 1 },
+    { name: "registrarApproval", maxCount: 1 },]), requireRole("assistant"), async (req, res) => {
     try {
       const { id } = req.params;
       const { extensionFrom, extensionTo, createdBy } = req.body;
@@ -314,14 +315,9 @@ router.put(
 );
 
 // ── Resignation — assistant only, applied immediately ──────────
-router.put(
-  "/:id/resign",
-  upload.fields([
-    { name: "resignationLetter", maxCount: 1 },
+router.put("/:id/resign", upload.fields([    { name: "resignationLetter", maxCount: 1 },
     { name: "relievingLetter", maxCount: 1 },
-    { name: "experienceLetter", maxCount: 1 },
-  ]),
-  async (req, res) => {
+    { name: "experienceLetter", maxCount: 1 },]), requireRole("assistant"), async (req, res) => {
     try {
       const { id } = req.params;
       const { resignationDate, createdBy } = req.body;

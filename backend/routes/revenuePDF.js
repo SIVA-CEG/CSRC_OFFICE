@@ -4,6 +4,7 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const pool = require("../db/db");
+const { requireRole } = require("../middleware/roleGuard");
 
 const uploadDir = path.join(__dirname, "..", "uploads", "revenue-pdf");
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
@@ -23,7 +24,7 @@ const NEXT_ROLE = {
 
 // ── List requests — optional ?status= filter (active/transferred/etc. map
 // to the raw status column; frontend tabs pass the exact status string) ──
-router.get("/requests", async (req, res) => {
+router.get("/requests", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { status } = req.query;
     let query = `SELECT * FROM revenue_pdf_requests`;
@@ -42,7 +43,7 @@ router.get("/requests", async (req, res) => {
 });
 
 // ── My queue — requests currently assigned to this role ────────
-router.get("/requests/my-queue", async (req, res) => {
+router.get("/requests/my-queue", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { role } = req.query;
     if (!role) return res.status(400).json({ error: "role is required" });
@@ -60,13 +61,8 @@ router.get("/requests/my-queue", async (req, res) => {
 });
 
 // ── Faculty submits a new PDF request ───────────────────────────
-router.post(
-  "/requests",
-  upload.fields([
-    { name: "letterFile", maxCount: 1 },
-    { name: "supportingFiles", maxCount: 10 },
-  ]),
-  async (req, res) => {
+router.post("/requests", upload.fields([    { name: "letterFile", maxCount: 1 },
+    { name: "supportingFiles", maxCount: 10 },]), requireRole("assistant"), async (req, res) => {
     try {
       const b = req.body;
       const files = req.files || {};
@@ -106,7 +102,7 @@ router.post(
 );
 
 // ── Full detail — request + office fields + bill processing + office use + history ──
-router.get("/requests/:id", async (req, res) => {
+router.get("/requests/:id", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const [reqRes, officeRes, billRes, ouRes, histRes] = await Promise.all([
@@ -138,7 +134,7 @@ router.get("/requests/:id", async (req, res) => {
 });
 
 // ── Save office fields (mh_no, head, subhead, proceeding no, etc.) ─
-router.put("/requests/:id/office-fields", async (req, res) => {
+router.put("/requests/:id/office-fields", requireRole("assistant"), async (req, res) => {
   try {
     const { id } = req.params;
     const { mhNo, head, subhead, sNo, pageNo, proceedingNo, proceedingDate, directorName } =
@@ -165,7 +161,7 @@ router.put("/requests/:id/office-fields", async (req, res) => {
 });
 
 // ── Assign to assistant (initial hand-off, if it doesn't start there) ──
-router.put("/requests/:id/assign", async (req, res) => {
+router.put("/requests/:id/assign", requireRole("assistant"), async (req, res) => {
   try {
     const { id } = req.params;
     const { assignedTo, assignedFrom, remarks } = req.body;
@@ -188,7 +184,7 @@ router.put("/requests/:id/assign", async (req, res) => {
 });
 
 // ── Approve & forward to next role in the sanction chain ───────
-router.put("/requests/:id/approve-and-assign", async (req, res) => {
+router.put("/requests/:id/approve-and-assign", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const { currentRole, assignedTo, assignedFrom, remarks } = req.body;
@@ -219,7 +215,7 @@ router.put("/requests/:id/approve-and-assign", async (req, res) => {
 });
 
 // ── Director's final approval — moves into Bill Processing ─────
-router.put("/requests/:id/final-approve", async (req, res) => {
+router.put("/requests/:id/final-approve", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const { assignedFrom, remarks } = req.body;
@@ -243,7 +239,7 @@ router.put("/requests/:id/final-approve", async (req, res) => {
 });
 
 // ── Reject at any sanction stage ────────────────────────────────
-router.put("/requests/:id/reject", async (req, res) => {
+router.put("/requests/:id/reject", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const { role, assignedFrom, remarks } = req.body;
@@ -266,7 +262,7 @@ router.put("/requests/:id/reject", async (req, res) => {
 });
 
 // ── Bill processing — assistant enters/saves Claim Bill draft ──
-router.put("/requests/:id/bill-processing", async (req, res) => {
+router.put("/requests/:id/bill-processing", requireRole("assistant"), async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -297,7 +293,7 @@ router.put("/requests/:id/bill-processing", async (req, res) => {
 });
 
 // ── Send to faculty for signature ───────────────────────────────
-router.put("/requests/:id/send-to-faculty", async (req, res) => {
+router.put("/requests/:id/send-to-faculty", requireRole("assistant"), async (req, res) => {
   try {
     const { id } = req.params;
     await pool.query(
@@ -316,7 +312,7 @@ router.put("/requests/:id/send-to-faculty", async (req, res) => {
 });
 
 // ── Register office use — completes the request ────────────────
-router.put("/requests/:id/register-office-use", async (req, res) => {
+router.put("/requests/:id/register-office-use", requireRole("assistant"), async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -357,19 +353,64 @@ router.put("/requests/:id/register-office-use", async (req, res) => {
 // committed amounts from actual requests; total PDF sanctioned per faculty
 // still needs a real source (a `projects`/`overheads` column?) before this
 // can be fully accurate. Flagging rather than guessing.
-router.get("/balance-summary/:userId", async (req, res) => {
+// ── Balance summary — real allocation total minus committed requests ──
+router.get("/balance-summary/:userId", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { userId } = req.params;
-    const result = await pool.query(
-      `SELECT COALESCE(SUM(amount), 0) AS committed
-       FROM revenue_pdf_requests
-       WHERE user_id = $1 AND status IN ('pending','assigned','bill_processing','awaiting_signature','completed')`,
-      [userId],
-    );
-    res.json({ committedAmount: parseFloat(result.rows[0].committed) });
+    const [allocRes, committedRes] = await Promise.all([
+      pool.query(
+        `SELECT COALESCE(SUM(pdf_amount), 0) AS total FROM revenue_pdf_allocations WHERE user_id = $1`,
+        [userId],
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(amount), 0) AS committed FROM revenue_pdf_requests
+         WHERE user_id = $1 AND status IN ('pending','assigned','bill_processing','awaiting_signature','completed')`,
+        [userId],
+      ),
+    ]);
+    const totalPDF = parseFloat(allocRes.rows[0].total);
+    const committedAmount = parseFloat(committedRes.rows[0].committed);
+    res.json({
+      totalPDF,
+      committedAmount,
+      availableBalance: Math.max(totalPDF - committedAmount, 0),
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch balance summary" });
+  }
+});
+
+// ── Add a PDF allocation for a faculty member (assistant only) ─────
+router.post("/allocations", requireRole("assistant"), async (req, res) => {
+  try {
+    const { userId, fileNo, projectTitle, pdfAmount } = req.body;
+    if (!userId || pdfAmount === undefined) {
+      return res.status(400).json({ error: "userId and pdfAmount are required" });
+    }
+    const result = await pool.query(
+      `INSERT INTO revenue_pdf_allocations (user_id, file_no, project_title, pdf_amount)
+       VALUES ($1,$2,$3,$4) RETURNING *`,
+      [userId, fileNo || null, projectTitle || null, pdfAmount],
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to add allocation" });
+  }
+});
+
+// ── List allocations for a faculty member ───────────────────────
+router.get("/allocations/:userId", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT * FROM revenue_pdf_allocations WHERE user_id = $1 ORDER BY created_at DESC`,
+      [req.params.userId],
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch allocations" });
   }
 });
 

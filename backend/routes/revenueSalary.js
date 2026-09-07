@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../db/db");
+const { requireRole } = require("../middleware/roleGuard");
 
 // ── Salary structure (per designation) ─────────────────────────
-router.get("/structure", async (req, res) => {
+router.get("/structure", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT * FROM revenue_salary_structure ORDER BY designation ASC`,
@@ -15,7 +16,7 @@ router.get("/structure", async (req, res) => {
   }
 });
 
-router.get("/structure/:designation", async (req, res) => {
+router.get("/structure/:designation", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { designation } = req.params;
     const result = await pool.query(
@@ -42,7 +43,7 @@ router.get("/structure/:designation", async (req, res) => {
 });
 
 // upsert — assistant only
-router.put("/structure/:designation", async (req, res) => {
+router.put("/structure/:designation", requireRole("assistant"), async (req, res) => {
   try {
     const { designation } = req.params;
     const {
@@ -88,7 +89,7 @@ router.put("/structure/:designation", async (req, res) => {
 
 // ── Sanctions — created (and applied) directly by assistant ────
 // body: { month, year, salaryType, procNo, entries: [ computeSalary(...) results ], createdBy }
-router.post("/sanction", async (req, res) => {
+router.post("/sanction", requireRole("assistant"), async (req, res) => {
   const client = await pool.connect();
   try {
     const { month, year, salaryType, procNo, entries, createdBy } = req.body;
@@ -155,7 +156,7 @@ router.post("/sanction", async (req, res) => {
 });
 
 // ── Reports — everyone can view ─────────────────────────────────
-router.get("/reports", async (req, res) => {
+router.get("/reports", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { month, year, salaryType, status } = req.query;
 
@@ -190,7 +191,7 @@ router.get("/reports", async (req, res) => {
 });
 
 // ── Single sanction with entries + history ──────────────────────
-router.get("/sanction/:id", async (req, res) => {
+router.get("/sanction/:id", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const [sanctionRes, entriesRes, historyRes] = await Promise.all([

@@ -29,6 +29,8 @@ const revenueSalaryRoutes = require("./routes/revenueSalary");
 const revenueStaffRoutes = require("./routes/revenueStaff");
 const revenueOTRoutes = require("./routes/revenueOT");
 const revenuePDFRoutes = require("./routes/revenuePDF");
+const revenueExpenditureRoutes = require("./routes/revenueExpenditure");
+app.use("/api/revenue/expenditure", revenueExpenditureRoutes);
 app.use("/api/revenue/pdf", revenuePDFRoutes);
 app.use("/api/revenue/ot", revenueOTRoutes);
 app.use("/api/revenue/staff", revenueStaffRoutes);

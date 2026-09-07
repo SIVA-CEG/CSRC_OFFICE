@@ -88,3 +88,13 @@ ALTER TABLE "revenue_pdf_office_fields" ADD CONSTRAINT fk_rpof_request FOREIGN K
 ALTER TABLE "revenue_pdf_assign_history" ADD CONSTRAINT fk_rpah_request FOREIGN KEY ("request_id") REFERENCES "revenue_pdf_requests" ("id") ON DELETE CASCADE;
 ALTER TABLE "revenue_pdf_bill_processing" ADD CONSTRAINT fk_rpbp_request FOREIGN KEY ("request_id") REFERENCES "revenue_pdf_requests" ("id") ON DELETE CASCADE;
 ALTER TABLE "revenue_pdf_office_use" ADD CONSTRAINT fk_rpou_request FOREIGN KEY ("request_id") REFERENCES "revenue_pdf_requests" ("id") ON DELETE CASCADE;
+
+CREATE TABLE "revenue_pdf_allocations" (
+  "id" SERIAL PRIMARY KEY,
+  "user_id" INTEGER NOT NULL,        -- faculty_users.id
+  "file_no" TEXT,
+  "project_title" TEXT,
+  "pdf_amount" NUMERIC NOT NULL DEFAULT 0,
+  "created_at" TIMESTAMP DEFAULT now()
+);
+ALTER TABLE "revenue_pdf_allocations" ADD CONSTRAINT fk_rpa_user FOREIGN KEY ("user_id") REFERENCES "faculty_users" ("id");

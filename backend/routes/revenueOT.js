@@ -1,9 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const pool = require("../db/db");
+const { requireRole } = require("../middleware/roleGuard");
 
 // ── OT structure (rate per hour, per designation) ───────────────
-router.get("/structure", async (req, res) => {
+router.get("/structure", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT * FROM revenue_ot_structure ORDER BY designation ASC`,
@@ -15,7 +16,7 @@ router.get("/structure", async (req, res) => {
   }
 });
 
-router.get("/structure/:designation", async (req, res) => {
+router.get("/structure/:designation", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { designation } = req.params;
     const result = await pool.query(
@@ -32,7 +33,7 @@ router.get("/structure/:designation", async (req, res) => {
   }
 });
 
-router.put("/structure/:designation", async (req, res) => {
+router.put("/structure/:designation", requireRole("assistant"), async (req, res) => {
   try {
     const { designation } = req.params;
     const { ratePerHour } = req.body;
@@ -55,7 +56,7 @@ router.put("/structure/:designation", async (req, res) => {
 
 // ── Daily OT entries — manual entry, bulk save for one staff+month ──
 // GET entries for a staff member in a given month/year
-router.get("/entries/:staffId/:month/:year", async (req, res) => {
+router.get("/entries/:staffId/:month/:year", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { staffId, month, year } = req.params;
     const result = await pool.query(
@@ -73,7 +74,7 @@ router.get("/entries/:staffId/:month/:year", async (req, res) => {
 
 // PUT bulk-replace all rows for one staff+month — mirrors saveOTEntriesForStaffMonth()
 // body: { rows: [{ date, inTime, outTime, otBeforeOfficeHours, otAfterOfficeHours, totalHoursForDay, remarks }] }
-router.put("/entries/:staffId/:month/:year", async (req, res) => {
+router.put("/entries/:staffId/:month/:year", requireRole("assistant"), async (req, res) => {
   const client = await pool.connect();
   try {
     const { staffId, month, year } = req.params;
@@ -127,7 +128,7 @@ router.put("/entries/:staffId/:month/:year", async (req, res) => {
 
 // ── Month summary — for the Sanction OT page's staff table ─────
 // Joins entries with staff + rate structure to build totalHours/totalAmount per staff.
-router.get("/summary/:month/:year", async (req, res) => {
+router.get("/summary/:month/:year", requireRole("assistant"), async (req, res) => {
   try {
     const { month, year } = req.params;
     const result = await pool.query(
@@ -166,7 +167,7 @@ router.get("/summary/:month/:year", async (req, res) => {
 });
 
 // Whether a staff member already has a non-rejected OT sanction for this month
-router.get("/already-sanctioned/:month/:year/:staffId", async (req, res) => {
+router.get("/already-sanctioned/:month/:year/:staffId", requireRole("assistant"), async (req, res) => {
   try {
     const { month, year, staffId } = req.params;
     const result = await pool.query(
@@ -184,7 +185,7 @@ router.get("/already-sanctioned/:month/:year/:staffId", async (req, res) => {
 });
 
 // ── Sanctions — created (and applied) directly by assistant ────
-router.post("/sanction", async (req, res) => {
+router.post("/sanction", requireRole("assistant"), async (req, res) => {
   const client = await pool.connect();
   try {
     const { month, year, procNo, entries, createdBy } = req.body;
@@ -244,7 +245,7 @@ router.post("/sanction", async (req, res) => {
 });
 
 // ── Reports — everyone can view ─────────────────────────────────
-router.get("/reports", async (req, res) => {
+router.get("/reports", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { month, year, status } = req.query;
 
@@ -274,7 +275,7 @@ router.get("/reports", async (req, res) => {
   }
 });
 
-router.get("/sanction/:id", async (req, res) => {
+router.get("/sanction/:id", requireRole("assistant", "superintendent", "deputy_director", "director"), async (req, res) => {
   try {
     const { id } = req.params;
     const [sanctionRes, entriesRes, historyRes] = await Promise.all([
