@@ -54,6 +54,36 @@ const modules = [
     accent: '#7c1f7c',
     accentLight: '#a3339e',
   },
+    {
+    id: 'testing',
+    title: 'TESTING LOGIN',
+    icon: '🧪',
+    desc: 'Testing Services & Sample Management',
+    route: '/testing-login',
+    wip: false,
+    accent: '#0d9488',
+    accentLight: '#14b8a6',
+  },
+  {
+    id: 'training',
+    title: 'TRAINING LOGIN',
+    icon: '🎓',
+    desc: 'Training Programmes & Participant Management',
+    route: '/training-login',
+    wip: false,
+    accent: '#ca8a04',
+    accentLight: '#eab308',
+  },
+  {
+    id: 'workshops',
+    title: 'WORKSHOPS & CONFERENCES',
+    icon: '🎤',
+    desc: 'Workshops, Conferences & Event Management',
+    route: '/workshops-login',
+    wip: false,
+    accent: '#e11d48',
+    accentLight: '#fb7185',
+  },
 ];
 
 export default function LoginHub() {

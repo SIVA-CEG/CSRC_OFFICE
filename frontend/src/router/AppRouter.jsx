@@ -265,6 +265,24 @@ import CentrePCRProceedingsCompleted            from '../../src_consultancy/page
 
 
 
+import TestingLogin    from '../pages/TestingLogin';
+import TestingLayout    from '../../src_testing/components/Layout';
+import TestingDashboard from '../../src_testing/pages/Dashboard';
+import TestingFormsList from '../../src_testing/pages/FormsList';
+import TestingFormDetail from '../../src_testing/pages/FormDetail';
+import TestingDepartments from '../../src_testing/pages/Departments';
+import TestingWorks       from '../../src_testing/pages/Works';
+import TestingStaff       from '../../src_testing/pages/Staff';
+import TestingReports     from '../../src_testing/pages/Reports';
+
+
+
+
+import TrainingLogin   from '../pages/TrainingLogin';
+import WorkshopsLogin  from '../pages/WorkshopsLogin';
+
+
+
 export default function AppRouter() {
   return (
     <BrowserRouter>
@@ -275,6 +293,9 @@ export default function AppRouter() {
         <Route path="/proceedings-login" element={<ProceedingsLogin />} />
         <Route path="/revenue-login" element={<RevenueLogin />} />
         <Route path="/consultancy-login" element={<ConsultancyLogin />} />
+        <Route path="/testing-login"   element={<TestingLogin />} />
+        <Route path="/training-login"  element={<TrainingLogin />} />
+        <Route path="/workshops-login" element={<WorkshopsLogin />} />
         <Route path="/dashboard"         element={<Dashboard />} />
         <Route path="/profile" element={<ProfilePage />} />
 
@@ -565,6 +586,18 @@ export default function AppRouter() {
   <Route path="proceedings-centre/pcr-proceedings/list"        element={<CentrePCRProceedingsList />} />
   <Route path="proceedings-centre/pcr-proceedings/transferred" element={<CentrePCRProceedingsTransferred />} />
   <Route path="proceedings-centre/pcr-proceedings/completed"   element={<CentrePCRProceedingsCompleted />} />
+</Route>
+
+
+
+<Route path="/testing-office" element={<TestingLayout />}>
+  <Route index element={<TestingDashboard />} />
+  <Route path="forms/:status" element={<TestingFormsList />} />
+  <Route path="form/:id" element={<TestingFormDetail />} />
+  <Route path="works" element={<TestingWorks />} />
+  <Route path="departments" element={<TestingDepartments />} />
+  <Route path="staff" element={<TestingStaff />} />
+  <Route path="reports" element={<TestingReports />} />
 </Route>
 
 
