@@ -2,14 +2,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-// CSRC Training login: assistant -> superintendent -> director
-// TODO: replace MOCK_DB with a call to your backend (see ProceedingsLogin / TapalLogin)
-const MOCK_DB = [
-  { userId: 'ast1', password: '123', role: 'assistant',      name: 'Mr. R. Senthilkumar' },
-  { userId: 'sup1', password: '123', role: 'superintendent', name: 'Mr. T. Anbarasan' },
-  { userId: 'dir1', password: '123', role: 'director',       name: 'Dr. S. Balasivanandha Prabu' },
-];
+import api, { errMsg } from '../../src_training/api';
 
 const CONFIG = {
   icon: '🎓',
@@ -73,7 +66,6 @@ const CSS = `
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* left info panel */
 .trl-panel-left {
   flex: 0 0 46%;
   background: linear-gradient(150deg, #a16207 0%, #eab308 100%);
@@ -111,7 +103,6 @@ const CSS = `
   font-size: 10px; flex-shrink: 0;
 }
 
-/* right form panel */
 .trl-panel-right { flex: 1; padding: 46px 42px; display: flex; flex-direction: column; justify-content: center; }
 .trl-form-header { margin-bottom: 28px; }
 .trl-form-title { font-size: 25px; font-weight: 700; color: #111827; margin: 0 0 6px; letter-spacing: -0.4px; }
@@ -136,7 +127,6 @@ const CSS = `
   padding: 12px 0; font-size: 13.5px; color: #111827;
   font-family: inherit; min-width: 0;
 }
-/* hide native password-reveal icons so only our toggle shows */
 .trl-input-wrap input[type='password']::-ms-reveal,
 .trl-input-wrap input[type='password']::-ms-clear { display: none; width: 0; height: 0; }
 .trl-input-wrap input::-webkit-contacts-auto-fill-button,
@@ -185,12 +175,6 @@ const CSS = `
 }
 @keyframes trl-spin { to { transform: rotate(360deg); } }
 
-.trl-dev-hint {
-  margin-top: 20px; font-size: 11px; color: #9ca3af; text-align: center;
-  line-height: 1.7; padding-top: 14px; border-top: 1px dashed #e5e7eb;
-}
-.trl-dev-hint strong { color: #6b7280; }
-
 @media (max-width: 760px) {
   .trl-card { flex-direction: column; width: 92vw; min-height: 0; }
   .trl-panel-left { flex: none; padding: 32px 28px; }
@@ -214,25 +198,29 @@ export default function TrainingLogin() {
     setError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.userId || !form.password) {
       setError('Please enter both User ID and Password.');
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      const user = MOCK_DB.find(u => u.userId === form.userId && u.password === form.password);
-      if (user) {
-        // Own storage keys so this login can coexist with other modules in the same tab
-        sessionStorage.setItem('trainingUserRole', user.role);
-        sessionStorage.setItem('trainingUserName', user.name);
-        navigate(CONFIG.dashboardPath);
-      } else {
-        setLoading(false);
-        setError('Invalid User ID or Password.');
-      }
-    }, 900);
+    try {
+      const { data } = await api.post('/login', {
+        username: form.userId.trim(),
+        password: form.password,
+      });
+      // token + user are what the training office pages (Layout, api.js) read
+      localStorage.setItem('trg_office_token', data.token);
+      localStorage.setItem('trg_office_user', JSON.stringify(data.user));
+      // kept for any page that still reads the older session keys
+      sessionStorage.setItem('trainingUserRole', data.user.role || 'training');
+      sessionStorage.setItem('trainingUserName', data.user.name);
+      navigate(CONFIG.dashboardPath);
+    } catch (x) {
+      setError(x.response ? errMsg(x) : 'Cannot reach the server. Is the office backend running?');
+      setLoading(false);
+    }
   };
 
   return (
@@ -251,7 +239,7 @@ export default function TrainingLogin() {
           <h2 className="trl-panel-title">{CONFIG.title}</h2>
           <p className="trl-panel-desc">{CONFIG.description}</p>
           <div className="trl-features">
-            {CONFIG.features.map(f => (
+            {CONFIG.features.map((f) => (
               <div key={f} className="trl-feature-item">
                 <span className="trl-feature-check">✓</span>
                 <span>{f}</span>
@@ -314,11 +302,6 @@ export default function TrainingLogin() {
               {loading ? <span className="trl-spinner" /> : <>Sign In <span>→</span></>}
             </button>
           </form>
-
-          <div className="trl-dev-hint">
-            <strong>Dev credentials:</strong><br />
-            ast1 / 123 &nbsp;|&nbsp; sup1 / 123 &nbsp;|&nbsp; dir1 / 123
-          </div>
         </div>
       </div>
     </div>

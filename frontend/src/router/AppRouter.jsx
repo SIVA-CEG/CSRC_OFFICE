@@ -279,6 +279,15 @@ import TestingReports     from '../../src_testing/pages/Reports';
 
 
 import TrainingLogin   from '../pages/TrainingLogin';
+import TrainingLayout        from '../../src_training/components/Layout';
+import TrainingDashboard     from '../../src_training/pages/Dashboard';
+import TrainingTrainings     from '../../src_training/pages/Trainings';
+import TrainingRegistrations from '../../src_training/pages/Registrations';
+import TrainingVerify        from '../../src_training/pages/Verify';
+import TrainingProceedings   from '../../src_training/pages/Proceedings';
+import TrainingCompleted     from '../../src_training/pages/CompletedProceedings';
+
+
 import WorkshopsLogin  from '../pages/WorkshopsLogin';
 
 
@@ -599,6 +608,20 @@ export default function AppRouter() {
   <Route path="staff" element={<TestingStaff />} />
   <Route path="reports" element={<TestingReports />} />
 </Route>
+
+
+<Route path="/training-office" element={<TrainingLayout />}>
+  <Route index element={<TrainingDashboard />} />
+  <Route path="trainings"      element={<TrainingTrainings />} />
+  <Route path="registrations"  element={<TrainingRegistrations key="all" />} />
+  <Route path="refunds"        element={<TrainingRegistrations key="refunds" defaultStatus="refund_pending" />} />
+  <Route path="proceedings"    element={<TrainingProceedings />} />
+  <Route path="completed-proceedings" element={<TrainingCompleted />} />
+  <Route path="verify"         element={<TrainingVerify />} />
+</Route>
+
+
+
 
 
         <Route path="*" element={<Navigate to="/" replace />} />
