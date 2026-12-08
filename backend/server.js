@@ -42,6 +42,7 @@ app.use("/api/profile", profileRoutes);
 app.use("/api/endorsements", endorsementRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/sanctions", sanctionRoutes);
+app.use('/api/training-office', require('./routes/trainingOffice'));
 
 app.use("/api/renewal-sanctions", renewalSanctionRoutes);
 

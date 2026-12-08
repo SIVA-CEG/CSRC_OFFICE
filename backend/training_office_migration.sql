@@ -1,0 +1,4 @@
+ALTER TABLE training.training_registrations
+  ADD COLUMN IF NOT EXISTS attended    BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS refund_ref  VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
